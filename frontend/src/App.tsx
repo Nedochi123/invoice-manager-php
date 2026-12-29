@@ -1,12 +1,14 @@
+import styled from '@emotion/styled';
 import { useEffect, useState } from 'react';
 import { api, SIGNED_OUT } from './api';
 import { useRoute } from './hooks';
-import { Loading, Problem } from './parts';
+import { Loading, Main, Problem, TextButton } from './parts';
 import { Clients } from './screens/Clients';
 import { EditInvoice, NewInvoice } from './screens/InvoiceForm';
 import { InvoiceList } from './screens/InvoiceList';
 import { InvoicePage } from './screens/InvoicePage';
 import { SignIn } from './screens/SignIn';
+import { colors, onPhones, sidePadding } from './theme';
 
 export function App() {
   const [email, setEmail] = useState<string | null>(null);
@@ -25,27 +27,27 @@ export function App() {
     return () => window.removeEventListener(SIGNED_OUT, signedOut);
   }, []);
 
-  if (checking) return <Loading />;
-  if (problem) return <Problem message={problem} />;
+  if (checking) return <Main><Loading /></Main>;
+  if (problem) return <Main><Problem message={problem} /></Main>;
   if (email === null) return <SignIn onSignedIn={setEmail} />;
 
   const onClients = route === '/clients';
 
   return (
     <>
-      <header className="top">
-        <a className="name" href="#/">Invoice manager</a>
+      <Header>
+        <Name href="#/">Invoice manager</Name>
         <nav>
           <a href="#/" aria-current={onClients ? undefined : 'page'}>Invoices</a>
           <a href="#/clients" aria-current={onClients ? 'page' : undefined}>Clients</a>
         </nav>
-        <button className="link" onClick={() => api.signOut().then(() => setEmail(null), () => setProblem('Could not sign out. Reload the page and try again.'))}>
+        <TextButton onClick={() => api.signOut().then(() => setEmail(null), () => setProblem('Could not sign out. Reload the page and try again.'))}>
           Sign out
-        </button>
-      </header>
-      <main>
+        </TextButton>
+      </Header>
+      <Main>
         <Screen route={route} />
-      </main>
+      </Main>
     </>
   );
 }
@@ -62,3 +64,30 @@ function Screen({ route }: { route: string }) {
 
   return <p>This page does not exist. <a href="#/">Go to your invoices</a></p>;
 }
+
+const Header = styled.header`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2rem;
+  padding: 0.75rem ${sidePadding};
+  background: ${colors.green};
+
+  a, button { color: #fff; }
+  :focus-visible { outline-color: #fff; }
+  nav { display: flex; gap: 1.25rem; margin-right: auto; }
+  nav a { padding: 0.5rem 0; text-decoration: none; }
+  nav a[aria-current] { box-shadow: inset 0 -2px #fff; }
+
+  ${onPhones} {
+    row-gap: 0;
+    nav { order: 1; width: 100%; }
+  }
+`;
+
+const Name = styled.a`
+  font-weight: 700;
+  text-decoration: none;
+
+  ${onPhones} { margin-right: auto; }
+`;

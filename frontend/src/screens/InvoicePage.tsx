@@ -1,9 +1,11 @@
+import styled from '@emotion/styled';
 import { type FormEvent, useCallback, useState } from 'react';
 import { api, type Invoice } from '../api';
 import { formatDate } from '../dates';
 import { useAction, useLoad } from '../hooks';
 import { formatKobo, parseNaira } from '../money';
-import { Loading, Problem, StatusTag } from '../parts';
+import { Button, ButtonLink, Buttons, Heading, Loading, MainButton, Problem, Quiet, StatusTag, Table, TextButton } from '../parts';
+import { colors, onPhones } from '../theme';
 
 export function InvoicePage({ id }: { id: number }) {
   const { data: invoice, setData, error } = useLoad(useCallback(() => api.invoice(id), [id]));
@@ -14,11 +16,11 @@ export function InvoicePage({ id }: { id: number }) {
   return (
     <>
       <a href="#/">All invoices</a>
-      <div className="heading">
+      <Heading>
         <h1>{invoice.client.name}</h1>
         <StatusTag status={invoice.status} />
-      </div>
-      <p className="quiet">Invoice {invoice.id}, due {formatDate(invoice.dueOn)}</p>
+      </Heading>
+      <Quiet>Invoice {invoice.id}, due {formatDate(invoice.dueOn)}</Quiet>
       <Lines invoice={invoice} />
       <Payments invoice={invoice} />
       <Actions invoice={invoice} onChange={setData} />
@@ -28,7 +30,7 @@ export function InvoicePage({ id }: { id: number }) {
 
 function Lines({ invoice }: { invoice: Invoice }) {
   return (
-    <table className="lines">
+    <LineTable>
       <thead>
         <tr>
           <th scope="col">Description</th>
@@ -47,19 +49,19 @@ function Lines({ invoice }: { invoice: Invoice }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </LineTable>
   );
 }
 
 function Payments({ invoice }: { invoice: Invoice }) {
   return (
-    <dl className="totals">
+    <Totals>
       <div>
         <dt>Total</dt>
         <dd>{formatKobo(invoice.total)}</dd>
       </div>
       {invoice.payments.map((payment, index) => (
-        <div key={index} className="quiet">
+        <div key={index} className="payment">
           <dt>Paid {formatDate(payment.paidOn)}</dt>
           <dd>−{formatKobo(payment.amount)}</dd>
         </div>
@@ -68,7 +70,7 @@ function Payments({ invoice }: { invoice: Invoice }) {
         <dt>Owed</dt>
         <dd>{formatKobo(invoice.owed)}</dd>
       </div>
-    </dl>
+    </Totals>
   );
 }
 
@@ -91,34 +93,71 @@ function Actions({ invoice, onChange }: { invoice: Invoice; onChange: (invoice: 
   }
 
   return (
-    <section className="actions">
+    <ActionArea>
       {status === 'draft' && (
-        <div className="buttons">
-          <button className="main-button" disabled={busy} onClick={() => run(async () => onChange(await api.sendInvoice(invoice.id)))}>Mark as sent</button>
-          <a className="button" href={`#/invoices/${invoice.id}/edit`}>Edit</a>
-        </div>
+        <Buttons>
+          <MainButton disabled={busy} onClick={() => run(async () => onChange(await api.sendInvoice(invoice.id)))}>Mark as sent</MainButton>
+          <ButtonLink href={`#/invoices/${invoice.id}/edit`}>Edit</ButtonLink>
+        </Buttons>
       )}
-      {status === 'draft' && <p className="quiet">This does not email the client. Once marked as sent, the invoice can no longer be edited.</p>}
+      {status === 'draft' && <Quiet>This does not email the client. Once marked as sent, the invoice can no longer be edited.</Quiet>}
       {canPay && (
-        <form className="pay" onSubmit={pay}>
+        <PaymentForm onSubmit={pay}>
           <label>
             Payment received (₦)
             <input name="amount" inputMode="decimal" autoComplete="off" required />
           </label>
-          <button className="main-button" disabled={busy}>Record payment</button>
-        </form>
+          <MainButton disabled={busy}>Record payment</MainButton>
+        </PaymentForm>
       )}
       <Problem message={error} />
-      {canCancel && !confirming && <button className="link danger" onClick={() => setConfirming(true)}>Cancel this invoice</button>}
+      {canCancel && !confirming && <TextButton onClick={() => setConfirming(true)}>Cancel this invoice</TextButton>}
       {canCancel && confirming && (
-        <div className="confirm">
+        <Confirm>
           <p>Cancel this invoice? This cannot be undone.</p>
-          <div className="buttons">
-            <button className="button danger" disabled={busy} onClick={() => run(async () => onChange(await api.cancelInvoice(invoice.id)))}>Yes, cancel it</button>
-            <button className="button" autoFocus onClick={() => setConfirming(false)}>Keep it</button>
-          </div>
-        </div>
+          <Buttons>
+            <Button danger disabled={busy} onClick={() => run(async () => onChange(await api.cancelInvoice(invoice.id)))}>Yes, cancel it</Button>
+            <Button autoFocus onClick={() => setConfirming(false)}>Keep it</Button>
+          </Buttons>
+        </Confirm>
       )}
-    </section>
+    </ActionArea>
   );
 }
+
+const LineTable = styled(Table)`
+  ${onPhones} {
+    td:first-of-type { grid-column: 1 / -1; font-weight: 600; }
+  }
+`;
+
+const Totals = styled.dl`
+  justify-self: end;
+  width: min(100%, 22rem);
+  display: grid;
+  gap: 0.4rem;
+  padding: 0 1rem;
+
+  div { display: flex; justify-content: space-between; gap: 1rem; }
+  .payment { color: ${colors.quiet}; }
+  .owed { padding-top: 0.5rem; border-top: 1px solid ${colors.field}; font-size: 1.25rem; font-weight: 700; }
+`;
+
+const ActionArea = styled.section`
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  margin-top: 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid ${colors.rule};
+`;
+
+const PaymentForm = styled.form`
+  grid-template-columns: minmax(0, 14rem) auto;
+  align-items: end;
+`;
+
+const Confirm = styled.div`
+  display: grid;
+  gap: 0.75rem;
+`;

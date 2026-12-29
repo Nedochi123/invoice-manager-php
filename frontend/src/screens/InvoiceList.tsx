@@ -1,8 +1,10 @@
+import styled from '@emotion/styled';
 import { api, type Invoice, type Summary } from '../api';
 import { formatDate } from '../dates';
 import { useLoad } from '../hooks';
 import { formatKobo } from '../money';
-import { Loading, Problem, StatusTag } from '../parts';
+import { Empty, Heading, Loading, MainButtonLink, Problem, Quiet, StatusTag, Table } from '../parts';
+import { colors, onPhones } from '../theme';
 
 const loadAll = () => Promise.all([api.summary(), api.invoices()]);
 
@@ -16,38 +18,38 @@ export function InvoiceList() {
   return (
     <>
       <SummaryStrip summary={summary} />
-      <div className="heading">
+      <Heading>
         <h1>Invoices</h1>
-        <a className="main-button" href="#/invoices/new">New invoice</a>
-      </div>
-      {invoices.length === 0 ? <p className="empty">No invoices yet. Make your first one to start keeping track of what you are owed.</p> : <Table invoices={invoices} />}
-      {invoices.length === 100 && <p className="quiet">Showing the latest 100 invoices.</p>}
+        <MainButtonLink href="#/invoices/new">New invoice</MainButtonLink>
+      </Heading>
+      {invoices.length === 0 ? <Empty>No invoices yet. Make your first one to start keeping track of what you are owed.</Empty> : <InvoiceTable invoices={invoices} />}
+      {invoices.length === 100 && <Quiet>Showing the latest 100 invoices.</Quiet>}
     </>
   );
 }
 
 function SummaryStrip({ summary }: { summary: Summary }) {
   return (
-    <dl className="summary">
+    <Amounts>
       <div>
         <dt>Owed to you</dt>
         <dd>{formatKobo(summary.owed)}</dd>
       </div>
-      <div className={summary.overdue > 0 ? 'late' : undefined}>
+      <div>
         <dt>Of that, overdue</dt>
-        <dd>{formatKobo(summary.overdue)}</dd>
+        <dd style={{ color: summary.overdue > 0 ? colors.red : undefined }}>{formatKobo(summary.overdue)}</dd>
       </div>
       <div>
         <dt>Paid this month</dt>
         <dd>{formatKobo(summary.paidThisMonth)}</dd>
       </div>
-    </dl>
+    </Amounts>
   );
 }
 
-function Table({ invoices }: { invoices: Invoice[] }) {
+function InvoiceTable({ invoices }: { invoices: Invoice[] }) {
   return (
-    <table className="invoices">
+    <ClickableRows>
       <thead>
         <tr>
           <th scope="col">Client</th>
@@ -61,7 +63,7 @@ function Table({ invoices }: { invoices: Invoice[] }) {
         {invoices.map((invoice) => (
           <tr key={invoice.id}>
             <th scope="row">
-              <a href={`#/invoices/${invoice.id}`}>{invoice.client.name}</a> <span className="quiet">No. {invoice.id}</span>
+              <a href={`#/invoices/${invoice.id}`}>{invoice.client.name}</a> <Quiet as="span">No. {invoice.id}</Quiet>
             </th>
             <td><StatusTag status={invoice.status} /></td>
             <td data-label="Due">{formatDate(invoice.dueOn)}</td>
@@ -70,6 +72,32 @@ function Table({ invoices }: { invoices: Invoice[] }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </ClickableRows>
   );
 }
+
+const Amounts = styled.dl`
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 1rem 2rem;
+  align-items: end;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid ${colors.rule};
+
+  dt { color: ${colors.quiet}; }
+  dd { font-size: 1.4rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+  div:first-of-type dd { font-size: clamp(2rem, 6vw, 2.75rem); letter-spacing: -0.02em; }
+
+  ${onPhones} {
+    grid-template-columns: 1fr 1fr;
+    div:first-of-type { grid-column: 1 / -1; }
+  }
+`;
+
+const ClickableRows = styled(Table)`
+  tbody tr { position: relative; }
+  tbody tr:hover { background: #f8faf7; }
+  tbody a { font-weight: 600; }
+  tbody a::after { content: ''; position: absolute; inset: 0; } /* the whole row opens the invoice */
+`;

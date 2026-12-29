@@ -1,7 +1,8 @@
+import styled from '@emotion/styled';
 import type { FormEvent } from 'react';
 import { api } from '../api';
 import { useAction } from '../hooks';
-import { Problem } from '../parts';
+import { Main, MainButton, Problem, Quiet } from '../parts';
 
 export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) {
   const { busy, error, run } = useAction();
@@ -16,9 +17,9 @@ export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) 
   }
 
   return (
-    <main className="sign-in">
+    <Page>
       <h1>Invoice manager</h1>
-      <p className="quiet">Sign in to see your clients and invoices.</p>
+      <Quiet>Sign in to see your clients and invoices.</Quiet>
       <form onSubmit={submit}>
         <label>
           Email
@@ -29,8 +30,13 @@ export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) 
           <input name="password" type="password" autoComplete="current-password" required />
         </label>
         <Problem message={error} />
-        <button className="main-button" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <MainButton disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</MainButton>
       </form>
-    </main>
+    </Page>
   );
 }
+
+const Page = styled(Main)`
+  max-width: 24rem;
+  padding-top: 14vh;
+`;

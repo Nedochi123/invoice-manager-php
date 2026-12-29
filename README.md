@@ -2,7 +2,7 @@
 
 A practice project for learning PHP and Symfony. Keep clients, make invoices, record payments, and see what is owed, overdue and paid this month. All data in it is made up.
 
-**Built with:** PHP 8.4, Symfony, Doctrine and SQLite; React and TypeScript for the screen.
+**Built with:** PHP 8.4, Symfony, Doctrine and SQLite; React and TypeScript for the screen, with Axios and Emotion.
 
 **Built with AI help:** Claude Code wrote most of the code. I chose the project and its rules, and worked through how the code works and why.
 

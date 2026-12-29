@@ -1,5 +1,7 @@
 /** Everything the screen asks the PHP server for. */
 
+import axios, { type AxiosError } from 'axios';
+
 export type Status = 'draft' | 'sent' | 'part-paid' | 'paid' | 'overdue' | 'cancelled';
 
 export interface Client {
@@ -50,46 +52,44 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, url: string, data?: unknown): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: data === undefined ? undefined : JSON.stringify(data),
-    });
-  } catch {
-    throw new ApiError(0, 'Could not reach the server. Check that it is running, then try again.');
-  }
+export const http = axios.create({ baseURL: '/api', headers: { Accept: 'application/json' } });
 
-  const answer = await response.json().catch(() => null);
-  if (!response.ok) {
-    if (response.status === 401) window.dispatchEvent(new Event(SIGNED_OUT));
-    throw new ApiError(response.status, messageFrom(answer));
-  }
-
-  return answer as T;
-}
+// Every answer passes through here, so each refusal is turned into a clear message in one place.
+http.interceptors.response.use(undefined, (problem: AxiosError<Refusal>) => {
+  const response = problem.response;
+  if (!response) throw new ApiError(0, 'Could not reach the server. Check that it is running, then try again.');
+  if (response.status === 401) window.dispatchEvent(new Event(SIGNED_OUT));
+  throw new ApiError(response.status, messageFrom(response.data));
+});
 
 /** The server explains a refusal as {error} or as a list of fields that are wrong. */
-function messageFrom(answer: { error?: string; violations?: { title: string }[] } | null): string {
+interface Refusal {
+  error?: string;
+  violations?: { title: string }[];
+}
+
+function messageFrom(answer: Refusal | null): string {
   if (answer?.error === 'Invalid credentials.') return 'That email and password do not match. Please try again.';
 
   return answer?.error ?? answer?.violations?.map((problem) => problem.title).join(' ') ?? 'Something went wrong. Please try again.';
 }
 
+const get = async <T>(url: string) => (await http.get<T>(url)).data;
+const post = async <T>(url: string, data?: unknown) => (await http.post<T>(url, data)).data;
+const put = async <T>(url: string, data: unknown) => (await http.put<T>(url, data)).data;
+
 export const api = {
-  me: () => call<{ email: string }>('GET', '/api/me'),
-  signIn: (email: string, password: string) => call<{ email: string }>('POST', '/api/login', { email, password }),
-  signOut: () => fetch('/api/logout', { method: 'POST' }),
-  summary: () => call<Summary>('GET', '/api/summary'),
-  clients: () => call<Client[]>('GET', '/api/clients'),
-  addClient: (client: { name: string; email: string; phone: string | null }) => call<Client>('POST', '/api/clients', client),
-  invoices: () => call<Invoice[]>('GET', '/api/invoices'),
-  invoice: (id: number) => call<Invoice>('GET', `/api/invoices/${id}`),
-  createInvoice: (clientId: number, invoice: InvoiceInput) => call<Invoice>('POST', `/api/clients/${clientId}/invoices`, invoice),
-  editInvoice: (id: number, invoice: InvoiceInput) => call<Invoice>('PUT', `/api/invoices/${id}`, invoice),
-  sendInvoice: (id: number) => call<Invoice>('POST', `/api/invoices/${id}/send`),
-  cancelInvoice: (id: number) => call<Invoice>('POST', `/api/invoices/${id}/cancel`),
-  pay: (id: number, amount: number) => call<Invoice>('POST', `/api/invoices/${id}/payments`, { amount }),
+  me: () => get<{ email: string }>('/me'),
+  signIn: (email: string, password: string) => post<{ email: string }>('/login', { email, password }),
+  signOut: () => post<unknown>('/logout'),
+  summary: () => get<Summary>('/summary'),
+  clients: () => get<Client[]>('/clients'),
+  addClient: (client: { name: string; email: string; phone: string | null }) => post<Client>('/clients', client),
+  invoices: () => get<Invoice[]>('/invoices'),
+  invoice: (id: number) => get<Invoice>(`/invoices/${id}`),
+  createInvoice: (clientId: number, invoice: InvoiceInput) => post<Invoice>(`/clients/${clientId}/invoices`, invoice),
+  editInvoice: (id: number, invoice: InvoiceInput) => put<Invoice>(`/invoices/${id}`, invoice),
+  sendInvoice: (id: number) => post<Invoice>(`/invoices/${id}/send`),
+  cancelInvoice: (id: number) => post<Invoice>(`/invoices/${id}/cancel`),
+  pay: (id: number, amount: number) => post<Invoice>(`/invoices/${id}/payments`, { amount }),
 };

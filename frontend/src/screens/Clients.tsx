@@ -1,7 +1,9 @@
+import styled from '@emotion/styled';
 import type { FormEvent } from 'react';
 import { api } from '../api';
 import { useAction, useLoad } from '../hooks';
-import { Loading, Problem } from '../parts';
+import { Empty, Loading, MainButton, Problem } from '../parts';
+import { colors, onPhones } from '../theme';
 
 export function Clients() {
   const { data: clients, setData, error } = useLoad(api.clients);
@@ -25,9 +27,9 @@ export function Clients() {
     <>
       <h1>Clients</h1>
       {clients.length === 0 ? (
-        <p className="empty">No clients yet. Add one below, then you can invoice them.</p>
+        <Empty>No clients yet. Add one below, then you can invoice them.</Empty>
       ) : (
-        <ul className="clients">
+        <ClientList>
           {clients.map((client) => (
             <li key={client.id}>
               <strong>{client.name}</strong>
@@ -35,10 +37,10 @@ export function Clients() {
               <span>{client.phone}</span>
             </li>
           ))}
-        </ul>
+        </ClientList>
       )}
       <h2>Add a client</h2>
-      <form className="add-client" onSubmit={add}>
+      <AddForm onSubmit={add}>
         <label>
           Name
           <input name="name" maxLength={120} required />
@@ -52,8 +54,30 @@ export function Clients() {
           <input name="phone" type="tel" maxLength={40} />
         </label>
         <Problem message={adding.error} />
-        <button className="main-button" disabled={adding.busy}>Add client</button>
-      </form>
+        <MainButton disabled={adding.busy}>Add client</MainButton>
+      </AddForm>
     </>
   );
 }
+
+const ClientList = styled.ul`
+  list-style: none;
+  border-top: 1px solid ${colors.rule};
+
+  li {
+    display: grid;
+    grid-template-columns: 1.2fr 1.5fr 1fr;
+    gap: 0 1rem;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid ${colors.rule};
+    overflow-wrap: anywhere;
+  }
+
+  ${onPhones} {
+    li { grid-template-columns: 1fr; }
+  }
+`;
+
+const AddForm = styled.form`
+  max-width: 26rem;
+`;
